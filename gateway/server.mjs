@@ -129,8 +129,11 @@ const CORS_ORIGINS = (process.env.CORS_ORIGIN ?? "http://localhost:5173")
 //
 // Index also lines up with the client module's clienttype_client enum, which is
 // what /client-types serves to the picker.
-const PERSONA_BY_INDEX = { 1: "Corporate", 2: "Sponsor", 3: "Individual" };
-const PERSONA_INDEX = { Corporate: 1, Sponsor: 2, Individual: 3 };
+// CWRC's persona enum is now Residential = 1, Commercial = 4 (values 2 and 3
+// were deleted), so Sponsor/Commercial writes 4. 2 is still READ as Sponsor for
+// the few inquiries saved before this was fixed.
+const PERSONA_BY_INDEX = { 1: "Corporate", 2: "Sponsor", 3: "Individual", 4: "Sponsor" };
+const PERSONA_INDEX = { Corporate: 1, Sponsor: 4, Individual: 3 };
 
 function personaIndex(persona) {
   const i = PERSONA_INDEX[persona];
@@ -1029,7 +1032,9 @@ function mapInquiryForEdit(rec, status, editable) {
     status,
     // clientTypeId IS the persona enum index — the portal resolves its label
     // from /client-types, so a relabel in Facilio needs no change here.
-    clientTypeId: String(personaIdx),
+    // The picker's client types are 1 Residential / 2 Commercial, while the
+    // persona enum stores Commercial as 4 — map it back.
+    clientTypeId: PERSONA_BY_INDEX[personaIdx] === "Sponsor" ? "2" : "1",
     contact: {
       fullName: rec[IF.contactName] || rec[IF.name] || "",
       company: rec[IF.company] || "",

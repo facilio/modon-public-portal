@@ -4,7 +4,7 @@ import { useLang } from "../../i18n/LanguageContext";
 import { cn } from "../../lib/cn";
 import { Button } from "../ui/Button";
 import facilioLogo from "../../assets/facilio-logo.svg";
-import cwrcLogo from "../../assets/cwrc-logo.svg";
+import cwrcLogo from "../../assets/cwrc-logo.png";
 
 /** facilio logo (brand SVG). */
 export function FacilioMark({ className }: { className?: string }) {
@@ -25,9 +25,9 @@ export function Logo() {
       <img
         src={cwrcLogo}
         alt="CWRC — Construction Workers Residential City"
-        width={98}
-        height={36}
-        className="h-9 w-auto"
+        width={120}
+        height={28}
+        className="h-7 w-auto"
       />
     </Link>
   );
