@@ -99,6 +99,12 @@ const IF = {
   // Uploaded documents — FILE fields, written as `<field>Id`.
   vatCertificate: "vat_certificate_custom_inquiries",
   tradeLicense: "trade_license_custom_inquiries",
+  // Yes/no flags the inquiry's Publish transition validates (named criteria
+  // 1391 / 1392). The console form always sets them; the portal never did, so
+  // every portal inquiry failed Publish even with the documents attached.
+  tradeLicenseUploaded: "uploaded_trade_license_custom_inquiries",
+  mealArrangementEnabled: "is_meal_arrangement_enabled_custom_inquiries",
+  laundryEnabled: "is_laundry_enabled_custom_inquiries",
   // requirement
   beds: "requested_beds_custom_inquiries", // total = Σ bedspaces
   duration: "duration_months_custom_inquiries", // auto-derived from move-in → move-out
@@ -673,7 +679,10 @@ async function attachInquiryDocuments(inquiryId, input) {
 
   const data = {};
   if (input?.vat_certificate_file_id != null) data[`${IF.vatCertificate}Id`] = Number(input.vat_certificate_file_id);
-  if (input?.trade_license_file_id != null) data[`${IF.tradeLicense}Id`] = Number(input.trade_license_file_id);
+  if (input?.trade_license_file_id != null) {
+    data[`${IF.tradeLicense}Id`] = Number(input.trade_license_file_id);
+    data[IF.tradeLicenseUploaded] = true;
+  }
   if (Object.keys(data).length === 0) return { status: 200, body: { ok: true } };
 
   const { status, body } = await facilioFetch(
@@ -711,6 +720,13 @@ async function submitInquiry(inquiryId, input) {
 
   // Structured services → JSON (always written so clearing services persists).
   data[IF.serviceLines] = buildServiceLinesJson(input?.services);
+  // Same derivation as the console form: any enabled meal-arrangement service
+  // (Catering / Mess Hall / Self Cooking) and an enabled Laundry service.
+  const enabledSvcs = (input?.services ?? []).filter((b) => b?.enabled);
+  data[IF.mealArrangementEnabled] = enabledSvcs.some(
+    (b) => b.isMealArrangement === true || /catering|mess\s*hall|self\s*cook/i.test(String(b.serviceName ?? ""))
+  );
+  data[IF.laundryEnabled] = enabledSvcs.some((b) => /laundry/i.test(String(b.serviceName ?? "")));
 
   // Rewrite the auto title with the bed total (contact/company come from create).
   data[IF.name] = generalInquiryName(input?.company, input?.contact_name, total);
@@ -718,7 +734,10 @@ async function submitInquiry(inquiryId, input) {
   // Trade licence number + uploaded document file ids (FILE → `<field>Id`).
   if (input?.trade_license_number) data[IF.tradeLicenseNumber] = String(input.trade_license_number);
   if (input?.vat_certificate_file_id != null) data[`${IF.vatCertificate}Id`] = Number(input.vat_certificate_file_id);
-  if (input?.trade_license_file_id != null) data[`${IF.tradeLicense}Id`] = Number(input.trade_license_file_id);
+  if (input?.trade_license_file_id != null) {
+    data[`${IF.tradeLicense}Id`] = Number(input.trade_license_file_id);
+    data[IF.tradeLicenseUploaded] = true;
+  }
   if (input?.additional_questions) data[IF.additionalQuestions] = String(input.additional_questions);
 
   // Dynamic questionnaire.
