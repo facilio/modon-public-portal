@@ -1013,7 +1013,7 @@ export function InquiryWizard() {
           )}
 
           {step < 2 ? (
-            <Button onClick={next} disabled={busy}>
+            <Button onClick={next} disabled={busy || (step === 0 && clientTypesLoading && !isEdit)}>
               {busy ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1124,6 +1124,11 @@ function StepContact({
 }) {
   const { t } = useLang();
   const personaLabel = clientTypeOptions.find((o) => o.value === clientTypeId)?.label ?? "—";
+
+  // Until "This inquiry is for" has loaded, the whole step is a skeleton —
+  // showing the real fields under an empty picker made the form look half
+  // loaded, then jump when Residential / Commercial appeared.
+  if (!locked && clientTypesLoading) return <StepContactSkeleton />;
 
   return (
     <div className="space-y-6">
@@ -1262,6 +1267,46 @@ function StepContact({
           disabled={locked}
         />
       </Field>
+    </div>
+  );
+}
+
+/** Loading placeholder for the contact step: the same blocks, grid and
+ *  heights as the real form, so nothing shifts when it fills in. */
+function StepContactSkeleton() {
+  const bar = "animate-pulse rounded bg-canvas";
+  const box = "animate-pulse rounded-lg border border-line bg-canvas";
+  const field = (key: string) => (
+    <div key={key} className="space-y-2">
+      <div className={cn(bar, "h-4 w-28")} />
+      <div className={cn(box, "h-[46px]")} />
+    </div>
+  );
+  return (
+    <div className="space-y-6" aria-busy="true" aria-live="polite">
+      <div className="space-y-2">
+        <div className={cn(bar, "h-4 w-36")} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={cn(box, "h-[46px]")} />
+          <div className={cn(box, "h-[46px]")} />
+        </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">{["a", "b", "c", "d", "e"].map(field)}</div>
+      <div className="space-y-2">
+        <div className={cn(bar, "h-4 w-48")} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          {["v", "t"].map((k) => (
+            <div key={k} className="space-y-2">
+              <div className={cn(bar, "h-4 w-24")} />
+              <div className={cn(box, "h-[42px] border-dashed")} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <div className={cn(bar, "h-4 w-40")} />
+        <div className={cn(box, "h-[94px]")} />
+      </div>
     </div>
   );
 }
