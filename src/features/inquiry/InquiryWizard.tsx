@@ -310,8 +310,12 @@ function buildAccommodation(roomTypes: RoomTypeOption[], stored?: AccommodationE
  * rules (Access Card always-on, Mess Hall without Catering, meal-coverage
  * totals) no longer apply on this form.
  */
-const PUBLIC_SERVICE_IDS = ["3184033", "3184034", "3283083"] as const; // Catering, Laundry, Self Cooking
-const PUBLIC_SERVICE_NAMES = ["catering", "laundry", "self cooking"];
+const PUBLIC_SERVICE_IDS = ["3184033", "3184034", "3283083", "3188140"] as const; // Catering, Laundry, Self Cooking, Food Parcel
+const PUBLIC_SERVICE_NAMES = ["catering", "laundry", "self cooking", "food parcel"];
+// Food Parcel is prepared by the catering operation, so it can only be ticked
+// with Catering (the same rule as the console's inquiry, proposal and contract).
+const isFoodParcel = (b: { serviceName: string }) => b.serviceName.trim().toLowerCase().replace(/[-_]+/g, " ") === "food parcel";
+const isCatering = (b: { serviceName: string }) => b.serviceName.trim().toLowerCase() === "catering";
 
 function isPublicService(svc: { serviceId: string; serviceName: string }): boolean {
   if ((PUBLIC_SERVICE_IDS as readonly string[]).includes(String(svc.serviceId))) return true;
@@ -841,14 +845,6 @@ export function InquiryWizard() {
 
   const timeLeft = useMemo(() => Math.max(1, 3 - step), [step]);
 
-  // The VAT certificate is optional — on the Review step we warn (not block)
-  // when it hasn't been attached, so the client can submit knowingly or go
-  // back to add it. Trade license is now mandatory (blocked at Step 1 by
-  // validate()), so it can never reach Review missing.
-  const missingDocLabels = [
-    !vatDoc.file && vatDoc.fileId == null ? t("f.vat") : null,
-  ].filter(Boolean) as string[];
-
   // A summary of the current step's validation errors, shown next to Continue so
   // the user isn't left hunting for the inline messages. Generic-required fields
   // get a field-label prefix; descriptive messages (accommodation / services /
@@ -973,18 +969,6 @@ export function InquiryWizard() {
         {apiError && (
           <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {apiError}
-          </div>
-        )}
-
-        {step === 2 && missingDocLabels.length > 0 && (
-          <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-semibold">{t("wiz.docsMissing.title")}</p>
-              <p className="mt-0.5">
-                {t("wiz.docsMissing.body", { docs: missingDocLabels.join(lang === "ar" ? "، " : ", ") })}
-              </p>
-            </div>
           </div>
         )}
 
@@ -1431,7 +1415,12 @@ function StepRequirement({
   // wanted and nothing else.
   const toggleSvc = (i: number) => {
     clearError("services");
-    setSvcBlocks((bs) => bs.map((b, idx) => (idx === i ? { ...b, enabled: !b.enabled } : b)));
+    setSvcBlocks((bs) => {
+      const next = bs.map((b, idx) => (idx === i ? { ...b, enabled: !b.enabled } : b));
+      // Turning Catering off takes Food Parcel with it.
+      const cateringOn = next.some((b) => isCatering(b) && b.enabled);
+      return cateringOn ? next : next.map((b) => (isFoodParcel(b) ? { ...b, enabled: false } : b));
+    });
   };
 
   return (
@@ -1556,20 +1545,25 @@ function StepRequirement({
           <p className="text-sm text-muted">{t("f.services.empty")}</p>
         ) : (
           <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
-            {svcBlocks.map((b, si) => (
-              <label
-                key={b.serviceId}
-                className="flex cursor-pointer items-center gap-3 px-4 py-3.5 hover:bg-surface-2"
-              >
-                <input
-                  type="checkbox"
-                  checked={b.enabled}
-                  onChange={() => toggleSvc(si)}
-                  className="h-4 w-4 shrink-0 accent-brand"
-                />
-                <span className="text-sm font-medium">{b.serviceName}</span>
-              </label>
-            ))}
+            {svcBlocks.map((b, si) => {
+              const blocked = isFoodParcel(b) && !svcBlocks.some((x) => isCatering(x) && x.enabled);
+              return (
+                <label
+                  key={b.serviceId}
+                  className={`flex items-center gap-3 px-4 py-3.5 ${blocked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-2"}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={b.enabled}
+                    disabled={blocked}
+                    onChange={() => toggleSvc(si)}
+                    className="h-4 w-4 shrink-0 accent-brand"
+                  />
+                  <span className="text-sm font-medium">{b.serviceName}</span>
+                  {blocked && <span className="text-xs text-muted">{t("f.services.foodParcelNeedsCatering")}</span>}
+                </label>
+              );
+            })}
           </div>
         )}
       </Field>
