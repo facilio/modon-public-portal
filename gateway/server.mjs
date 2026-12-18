@@ -583,8 +583,10 @@ async function getClusters() {
 
 /** Auto "general" record title — mirrors the console's generalInquiryName so
  *  `name` is a readable title while the person's name lives in contact_name. */
-function generalInquiryName(company, contactName, totalBeds) {
+function generalInquiryName(company, contactName, totalBeds, persona = "") {
   const label = (company || "").trim() || (contactName || "").trim();
+  // A Commercial client's inquiry is a commercial (shop) inquiry — name it so.
+  if (persona === "Sponsor") return label ? `Commercial Inquiry — ${label}` : "Commercial Inquiry";
   const beds = totalBeds > 0 ? ` · ${totalBeds} beds` : "";
   return label ? `Accommodation Inquiry — ${label}${beds}` : `Accommodation Inquiry${beds}`;
 }
@@ -643,7 +645,7 @@ async function createInquiry({ persona, name, contactName, company, mobile, emai
   const inquiryCode = generateInquiryCode();
   const data = {
     [IF.contactName]: person,
-    [IF.name]: generalInquiryName(company, person, 0),
+    [IF.name]: generalInquiryName(company, person, 0, persona),
     [IF.code]: inquiryCode,
     [IF.persona]: personaIndex(persona),
     [IF.mobile]: mobile,
@@ -729,7 +731,9 @@ async function submitInquiry(inquiryId, input) {
   data[IF.laundryEnabled] = enabledSvcs.some((b) => /laundry/i.test(String(b.serviceName ?? "")));
 
   // Rewrite the auto title with the bed total (contact/company come from create).
-  data[IF.name] = generalInquiryName(input?.company, input?.contact_name, total);
+  // No beds (a commercial inquiry, or none entered yet): keep the title create
+  // wrote, which already says Commercial or Accommodation.
+  if (total) data[IF.name] = generalInquiryName(input?.company, input?.contact_name, total);
 
   // Trade licence number + uploaded document file ids (FILE → `<field>Id`).
   if (input?.trade_license_number) data[IF.tradeLicenseNumber] = String(input.trade_license_number);
