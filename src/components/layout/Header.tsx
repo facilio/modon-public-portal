@@ -57,7 +57,7 @@ export function Header() {
             // From sm up only: at phone width the logo lockup and the language
             // toggle already fill the bar, and the banner's own CTA is the
             // first thing on screen there anyway.
-            <Link to="/inquiry" className="hidden sm:inline-block">
+            <Link to="/inquiry?new=1" className="hidden sm:inline-block">
               <Button size="md">
                 {t("start.cta")}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />

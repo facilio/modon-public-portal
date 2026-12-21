@@ -403,15 +403,28 @@ export function InquiryWizard() {
   const { t, lang } = useLang();
 
   // ── Edit-via-link mode ────────────────────────────────────────────────────
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const editCode = params.get("code");
   const isEdit = Boolean(editCode);
+  // "Start an Inquiry" (landing page, header) opens /inquiry?new=1: always a fresh inquiry that starts on the
+  // Accommodation / Commercial picker, even if this tab still holds an earlier draft. A reload of the wizard
+  // itself (no ?new) still restores the draft in progress.
+  const startFresh = !isEdit && params.get("new") === "1";
 
   type EditPhase = "loading" | "ready" | "locked" | "notfound";
   const [editPhase, setEditPhase] = useState<EditPhase>(isEdit ? "loading" : "ready");
   const [lockedStatus, setLockedStatus] = useState<PublicStatus | null>(null);
 
-  const [saved] = useState<Partial<PersistedDraft>>(() => (isEdit ? {} : loadDraft()));
+  const [saved] = useState<Partial<PersistedDraft>>(() => {
+    if (isEdit) return {};
+    if (startFresh) { clearDraft(); return {}; }
+    return loadDraft();
+  });
+  // Drop ?new once read, so a reload keeps the progress made from here on.
+  useEffect(() => {
+    if (startFresh) setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [step, setStep] = useState(saved.step ?? 0);
   const [clientTypeId, setClientTypeId] = useState<string>(saved.clientTypeId ?? "1");

@@ -83,7 +83,7 @@ function Hero() {
 
           {/* The CTA. White on navy: the strongest thing on the banner. */}
           <div className="mt-8">
-            <Link to="/inquiry" className="inline-block">
+            <Link to="/inquiry?new=1" className="inline-block">
               <Button size="lg" variant="secondary" className="border-transparent shadow-lg">
                 {t("hero.cta.primary")}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
@@ -209,7 +209,7 @@ function StartBar() {
           <h2 className="mt-2 text-2xl font-bold text-ink">{t("start.title")}</h2>
           <p className="mt-2 max-w-xl text-sm text-muted">{t("start.sub")}</p>
         </div>
-        <Link to="/inquiry" className="shrink-0">
+        <Link to="/inquiry?new=1" className="shrink-0">
           <Button size="lg">
             {t("start.cta")}
             <ArrowRight className="h-4 w-4 rtl:rotate-180" />
