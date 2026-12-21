@@ -4,10 +4,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BedDouble,
+  ChevronRight,
   FileText,
   Home,
   Loader2,
   Lock,
+  Store,
   Upload,
   X,
 } from "lucide-react";
@@ -130,6 +133,8 @@ type DocState = { fileId?: number; name?: string; url?: string; file?: File };
 interface PersistedDraft {
   step: number;
   clientTypeId: string;
+  /** The type was picked on the opening Accommodation / Commercial screen. */
+  typeChosen: boolean;
   contact: Contact;
   tradeLicenseNumber: string;
   additionalQuestions: string;
@@ -410,6 +415,12 @@ export function InquiryWizard() {
 
   const [step, setStep] = useState(saved.step ?? 0);
   const [clientTypeId, setClientTypeId] = useState<string>(saved.clientTypeId ?? "1");
+  // A new inquiry starts on the Accommodation / Commercial picker (as New
+  // Proposal does in the console); the form opens for the type picked. A
+  // restored draft that already got past the picker goes straight back in.
+  const [typeChosen, setTypeChosen] = useState<boolean>(
+    isEdit || saved.typeChosen === true || (saved.step ?? 0) > 0 || Boolean(saved.inquiryId)
+  );
   const [contact, setContact] = useState<Contact>(
     saved.contact ?? { fullName: "", company: "", mobile: "", email: "" }
   );
@@ -612,6 +623,7 @@ export function InquiryWizard() {
     saveDraft({
       step,
       clientTypeId,
+      typeChosen,
       contact,
       tradeLicenseNumber,
       additionalQuestions,
@@ -626,6 +638,7 @@ export function InquiryWizard() {
   }, [
     step,
     clientTypeId,
+    typeChosen,
     contact,
     tradeLicenseNumber,
     additionalQuestions,
@@ -871,6 +884,20 @@ export function InquiryWizard() {
   if (isEdit && editPhase === "notfound") return <EditNotFound />;
   if (isEdit && editPhase === "locked") return <EditLocked status={lockedStatus} />;
 
+  if (!isEdit && !typeChosen) {
+    return (
+      <InquiryTypePicker
+        options={clientTypeOptions}
+        loading={clientTypesLoading}
+        onPick={(id) => {
+          setClientTypeId(id);
+          setTypeChosen(true);
+          setStep(0);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="container-page max-w-4xl py-10">
       {/* Leaving the form is a top-left action, next to where the eye starts,
@@ -904,9 +931,9 @@ export function InquiryWizard() {
           {step === 0 && (
             <StepContact
               clientTypeId={clientTypeId}
-              setClientTypeId={setClientTypeId}
               clientTypeOptions={clientTypeOptions}
               clientTypesLoading={clientTypesLoading}
+              onChangeType={() => setTypeChosen(false)}
               contact={contact}
               setContact={setContact}
               tradeLicenseNumber={tradeLicenseNumber}
@@ -1071,9 +1098,9 @@ function docToState(d: InquiryDoc): DocState {
 // ── Step 1: Client details (contact locked in edit mode) ──────────────────────
 function StepContact({
   clientTypeId,
-  setClientTypeId,
   clientTypeOptions,
   clientTypesLoading,
+  onChangeType,
   contact,
   setContact,
   tradeLicenseNumber,
@@ -1089,9 +1116,9 @@ function StepContact({
   locked = false,
 }: {
   clientTypeId: string;
-  setClientTypeId: (id: string) => void;
   clientTypeOptions: { value: string; label: string }[];
   clientTypesLoading: boolean;
+  onChangeType?: () => void;
   contact: Contact;
   setContact: (fn: (c: Contact) => Contact) => void;
   tradeLicenseNumber: string;
@@ -1123,19 +1150,18 @@ function StepContact({
         </div>
       )}
 
+      {/* The type is picked on the opening screen; here it's shown, with a way back to change it. */}
       <Field label={t("f.persona")}>
-        {locked ? (
-          <ReadOnlyValue>{personaLabel}</ReadOnlyValue>
-        ) : clientTypesLoading ? (
-          // Same grid and card height as RadioCards, so the real options drop
-          // straight in without the block changing size.
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
-            <div className="h-[46px] animate-pulse rounded-lg border border-line bg-canvas" />
-            <div className="h-[46px] animate-pulse rounded-lg border border-line bg-canvas" />
+        <div className="flex items-center gap-3">
+          <div className="flex-1">
+            <ReadOnlyValue>{typeTitle(clientTypeId, personaLabel, t)}</ReadOnlyValue>
           </div>
-        ) : (
-          <RadioCards value={clientTypeId} onChange={setClientTypeId} options={clientTypeOptions} />
-        )}
+          {!locked && onChangeType && (
+            <Button variant="ghost" onClick={onChangeType}>
+              {t("type.change")}
+            </Button>
+          )}
+        </div>
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -1818,6 +1844,70 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /** Small read-only field value box — used for locked fields in edit mode. */
+/** The type as the opening picker names it: Accommodation (Residential) or Commercial. */
+function typeTitle(id: string, label: string, t: ReturnType<typeof useLang>["t"]): string {
+  if (isCommercialClientType(id)) return t("type.commercial");
+  if (/residential/i.test(label) || Number(id) === 1) return t("type.accommodation");
+  return label;
+}
+
+/** New inquiry: pick Accommodation or Commercial first, then the form opens for it. */
+function InquiryTypePicker({
+  options,
+  loading,
+  onPick,
+}: {
+  options: { value: string; label: string }[];
+  loading: boolean;
+  onPick: (id: string) => void;
+}) {
+  const { t } = useLang();
+  return (
+    <div className="container-page max-w-4xl py-10">
+      <Link
+        to="/"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-primary"
+      >
+        <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+        {t("nav.home")}
+      </Link>
+      <Card className="p-6 sm:p-8">
+        <h1 className="text-2xl font-bold text-ink">{t("type.title")}</h1>
+        <p className="mt-1 text-sm text-muted">{t("type.sub")}</p>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2" aria-busy={loading || undefined}>
+          {loading
+            ? [0, 1].map((i) => <div key={i} className="h-[148px] animate-pulse rounded-xl border border-line bg-canvas" />)
+            : options.map((o) => {
+                const commercial = isCommercialClientType(o.value);
+                const Icon = commercial ? Store : BedDouble;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => onPick(o.value)}
+                    className="group flex flex-col gap-4 rounded-xl border border-line bg-white p-5 text-start transition-colors hover:border-primary hover:bg-primary-soft"
+                  >
+                    <span className="flex items-center justify-between">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                    </span>
+                    <span>
+                      <span className="block text-base font-semibold text-ink">{typeTitle(o.value, o.label, t)}</span>
+                      <span className="mt-1 block text-sm leading-6 text-muted">
+                        {t(commercial ? "type.commercial.desc" : "type.accommodation.desc")}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function ReadOnlyValue({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-11 items-center rounded-lg border border-line bg-canvas px-3.5 text-[15px] font-medium text-ink-soft">
