@@ -315,8 +315,9 @@ function buildAccommodation(roomTypes: RoomTypeOption[], stored?: AccommodationE
  * rules (Access Card always-on, Mess Hall without Catering, meal-coverage
  * totals) no longer apply on this form.
  */
-const PUBLIC_SERVICE_IDS = ["3184033", "3184034", "3283083", "3188140"] as const; // Catering, Laundry, Self Cooking, Food Parcel
-const PUBLIC_SERVICE_NAMES = ["catering", "laundry", "self cooking", "food parcel"];
+// Listed in this order; Food Parcel sits right under Catering, since it depends on it.
+const PUBLIC_SERVICE_IDS = ["3184033", "3188140", "3184034", "3283083"] as const; // Catering, Food Parcel, Laundry, Self Cooking
+const PUBLIC_SERVICE_NAMES = ["catering", "food parcel", "laundry", "self cooking"];
 // Food Parcel is prepared by the catering operation, so it can only be ticked
 // with Catering (the same rule as the console's inquiry, proposal and contract).
 const isFoodParcel = (b: { serviceName: string }) => b.serviceName.trim().toLowerCase().replace(/[-_]+/g, " ") === "food parcel";
